@@ -6,8 +6,12 @@ on:
   pull_request:
     branches: ["master"]
 
+permissions:
+  contents: read
+
 jobs:
-  build-test:
+  dotnet-checks:
+    name: dotnet-checks
     runs-on: ubuntu-latest
 
     steps:
@@ -48,7 +52,7 @@ jobs:
 
       - name: Run unit tests
         working-directory: server/src
-        run: dotnet test Hiscary.UserAccounts.Tests/Hiscary.UserAccounts.Tests.csproj
+        run: ../../.github/scripts/run-dotnet-tests.sh Tests "$RUNNER_TEMP/test-results"
 
       - name: Raise vm.max_map_count for Elasticsearch
         run: sudo sysctl -w vm.max_map_count=262144
@@ -83,4 +87,13 @@ jobs:
           JwtSettings__TokenLifeTime: "01:00:00"
           # Must be a structurally valid bcrypt salt (BCrypt.HashPassword(password, salt)).
           SaltSettings__StoredSalt: "$2a$11$abcdefghijklmnopqrstuv"
-        run: dotnet test Hiscary.UserAccounts.IntegrationTests/Hiscary.UserAccounts.IntegrationTests.csproj
+        run: ../../.github/scripts/run-dotnet-tests.sh IntegrationTests "$RUNNER_TEMP/test-results"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-test-results
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: ignore
+          retention-days: 7
